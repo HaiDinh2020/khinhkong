@@ -1,0 +1,2505 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Bước Trên Mưa - Telegram Mini App</title>
+  <!-- Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Google Fonts: Plus Jakarta Sans hỗ trợ tiếng Việt sắc nét -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-main: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --glass-bg: rgba(15, 23, 42, 0.36);
+      --glass-border: rgba(255, 255, 255, 0.22);
+      --text-light: #f8fafc;
+      --accent-rose: #f43f5e;
+      --accent-cyan: #7dd3fc;
+      --accent-gold: #fde047;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: var(--font-main);
+      background: #0f172a;
+      color: var(--text-light);
+      touch-action: none;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* HUD trên cùng */
+    .hud-top {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 540px;
+      padding: max(14px, env(safe-area-inset-top)) 18px 0;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .hud-left, .hud-right {
+      min-width: 76px;
+      display: flex;
+      align-items: center;
+    }
+
+    .hud-right {
+      justify-content: flex-end;
+    }
+
+    .best-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    .score-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    #score-display {
+      font-size: clamp(44px, 11.5vw, 62px);
+      font-weight: 800;
+      line-height: 1;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    #score-display.pop {
+      transform: scale(1.22);
+    }
+
+    #combo-pill {
+      margin-top: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 11px;
+      border-radius: 999px;
+      background: rgba(253, 224, 71, 0.22);
+      border: 1px solid rgba(253, 224, 71, 0.55);
+      color: #fef08a;
+      opacity: 0;
+      transform: translateY(-4px) scale(0.9);
+      transition: all 0.22s ease;
+    }
+
+    #combo-pill.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.14s ease, background 0.2s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.9);
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    /* Nút ngón cái đáy màn hình + thanh lực đồng bộ */
+    .controls-bottom {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      padding: 0 20px max(22px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+
+    .controls-bottom.hidden {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+
+    #hold-btn {
+      pointer-events: auto;
+      position: relative;
+      overflow: hidden;
+      min-width: 248px;
+      height: 58px;
+      padding: 0 24px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.36);
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.52), rgba(30, 41, 59, 0.38));
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #ffffff;
+      font-family: var(--font-main);
+      font-size: 13.5px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: transform 0.12s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    #hold-btn-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.45), rgba(253, 224, 71, 0.55));
+      pointer-events: none;
+      transition: background 0.15s ease;
+    }
+
+    #hold-btn.gliding #hold-btn-fill {
+      background: linear-gradient(90deg, rgba(244, 63, 94, 0.5), rgba(251, 113, 133, 0.65));
+    }
+
+    #hold-btn .btn-content {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    #hold-btn .dot-indicator {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #7dd3fc;
+      box-shadow: 0 0 10px #7dd3fc;
+      transition: all 0.16s ease;
+    }
+
+    #hold-btn.charging {
+      transform: scale(0.96);
+      border-color: rgba(186, 230, 253, 0.85);
+      box-shadow: 0 4px 20px rgba(56, 189, 248, 0.35), 0 0 0 6px rgba(125, 211, 252, 0.12);
+    }
+
+    #hold-btn.charging .dot-indicator {
+      background: #fde047;
+      box-shadow: 0 0 12px #fde047;
+      transform: scale(1.25);
+    }
+
+    #hold-btn.gliding {
+      transform: scale(0.96);
+      border-color: rgba(251, 113, 133, 0.85);
+      box-shadow: 0 4px 20px rgba(244, 63, 94, 0.35), 0 0 0 6px rgba(244, 63, 94, 0.12);
+    }
+
+    #hold-btn.gliding .dot-indicator {
+      background: #fb7185;
+      box-shadow: 0 0 12px #fb7185;
+    }
+
+    .hold-hint {
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.82);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      text-align: center;
+      transition: opacity 0.55s ease, transform 0.55s ease;
+    }
+
+    .hold-hint.faded {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
+    /* Overlay màn hình chờ & Game Over */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      transition: opacity 0.28s ease, visibility 0.28s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    #start-screen {
+      background: radial-gradient(circle at center, rgba(15, 23, 42, 0.18), rgba(15, 23, 42, 0.56));
+      justify-content: flex-start;
+      padding-top: min(13vh, 110px);
+    }
+
+    .tg-greeting {
+      display: none;
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      backdrop-filter: blur(8px);
+      padding: 6px 14px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    .game-title {
+      font-size: clamp(34px, 9vw, 46px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      text-shadow: 0 6px 26px rgba(0, 0, 0, 0.38);
+      margin-bottom: 12px;
+    }
+
+    .game-desc {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: rgba(241, 245, 249, 0.9);
+      max-width: 320px;
+      margin-bottom: 24px;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .start-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 14px 30px;
+      border-radius: 999px;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: var(--font-main);
+      font-weight: 800;
+      font-size: 15px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+      cursor: pointer;
+      border: none;
+      animation: floatPulse 2.3s ease-in-out infinite;
+    }
+
+    @keyframes floatPulse {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-4px) scale(1.03); }
+    }
+
+    /* Màn hình Game Over */
+    #gameover-screen {
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(9px);
+      -webkit-backdrop-filter: blur(9px);
+    }
+
+    .card {
+      width: 100%;
+      max-width: 350px;
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      border-radius: 28px;
+      padding: 24px 20px 20px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .rank-badge {
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(125, 211, 252, 0.18);
+      border: 1px solid rgba(125, 211, 252, 0.45);
+      color: #bae6fd;
+      margin-bottom: 8px;
+    }
+
+    .go-title {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .go-caption {
+      font-size: 12.5px;
+      color: rgba(226, 232, 240, 0.8);
+      margin-bottom: 12px;
+    }
+
+    .new-record-tag {
+      display: none;
+      margin-bottom: 12px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #fde047;
+      background: rgba(250, 204, 21, 0.18);
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .new-record-tag.show {
+      display: inline-block;
+    }
+
+    .stats-row-main {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .stats-row-sub {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .stat-box {
+      background: rgba(15, 23, 42, 0.48);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 11px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(203, 213, 225, 0.72);
+      margin-bottom: 3px;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .stat-box.sub .stat-value {
+      font-size: 18px;
+      color: #fef08a;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: 18px;
+      border: none;
+      background: linear-gradient(135deg, #ffffff, #e2e8f0);
+      color: #0f172a;
+      font-family: var(--font-main);
+      font-size: 15.5px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+      transition: transform 0.12s ease;
+      margin-bottom: 9px;
+    }
+
+    .btn-primary:active {
+      transform: scale(0.96);
+    }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 12px 20px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      font-family: var(--font-main);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.12s ease, background 0.2s ease;
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.97);
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    #toast {
+      position: fixed;
+      bottom: max(28px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Thanh HUD trên cùng -->
+    <header class="hud-top">
+      <div class="hud-left">
+        <div class="best-pill" title="Kỷ lục cá nhân">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="#fde047" stroke="none">
+            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+          </svg>
+          <span id="best-hud">0</span>
+        </div>
+      </div>
+
+      <div class="score-center">
+        <div id="score-display">0</div>
+        <div id="combo-pill">Tĩnh tâm x2</div>
+      </div>
+
+      <div class="hud-right">
+        <button id="sound-toggle" class="icon-btn" aria-label="Bật hoặc tắt âm thanh">
+          <svg id="icon-sound-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="icon-sound-off" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:none;">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Nút bấm giữ đáy màn hình -->
+    <div id="controls-bottom" class="controls-bottom hidden">
+      <button id="hold-btn" type="button">
+        <div id="hold-btn-fill"></div>
+        <div class="btn-content">
+          <span class="dot-indicator"></span>
+          <span id="hold-btn-text">GIỮ ĐỂ TỤ LỰC NHẢY</span>
+        </div>
+      </button>
+      <div id="hold-hint" class="hold-hint">Giữ: Đóng băng &amp; Tụ lực • Thả: Phóng đi • Giữ khi bay: Phanh ô</div>
+    </div>
+
+    <!-- Màn hình chờ -->
+    <section id="start-screen" class="overlay">
+      <div id="tg-greeting" class="tg-greeting"></div>
+      <h1 class="game-title">Bước Trên Mưa</h1>
+      <p class="game-desc">Nhấn giữ để đóng băng cơn mưa và tụ lực nhảy. Thả tay để phi thân qua từng giọt pha lê — nhấn giữ giữa không trung để bung ô phanh chuẩn xác.</p>
+      <button id="start-btn" class="start-pill" type="button">
+        <span>Chạm để bắt đầu</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+          <polyline points="12 5 19 12 12 19"></polyline>
+        </svg>
+      </button>
+    </section>
+
+    <!-- Màn hình Game Over -->
+    <section id="gameover-screen" class="overlay hidden">
+      <div class="card">
+        <div id="rank-badge" class="rank-badge">Tập Sự</div>
+        <div class="go-title">Chạm mặt hồ rồi!</div>
+        <div id="go-caption" class="go-caption">Cơn mưa vẫn đang chờ bước chân bạn</div>
+        <div id="new-record-tag" class="new-record-tag">✨ KỶ LỤC MỚI ✨</div>
+
+        <div class="stats-row-main">
+          <div class="stat-box">
+            <span class="stat-label">Điểm số</span>
+            <span id="final-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Kỷ lục</span>
+            <span id="final-best" class="stat-value">0</span>
+          </div>
+        </div>
+
+        <div class="stats-row-sub">
+          <div class="stat-box sub">
+            <span class="stat-label">Tĩnh Tâm</span>
+            <span id="final-perfects" class="stat-value">0</span>
+          </div>
+          <div class="stat-box sub">
+            <span class="stat-label">Nhảy Vượt</span>
+            <span id="final-skips" class="stat-value">0</span>
+          </div>
+          <div class="stat-box sub">
+            <span class="stat-label">Max Combo</span>
+            <span id="final-combo" class="stat-value">0</span>
+          </div>
+        </div>
+
+        <button id="restart-btn" class="btn-primary" type="button">Chơi lại ngay</button>
+        <button id="share-btn" class="btn-secondary" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="5" r="3"></circle>
+            <circle cx="6" cy="12" r="3"></circle>
+            <circle cx="18" cy="19" r="3"></circle>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+          </svg>
+          <span>Khoe điểm</span>
+        </button>
+      </div>
+    </section>
+
+    <div id="toast">Đã sao chép thành tích!</div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================
+         1. TÍCH HỢP TELEGRAM WEBAPP SDK
+         ========================================================= */
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      let tgUserName = '';
+
+      if (tg) {
+        try {
+          tg.ready();
+          tg.expand();
+          if (typeof tg.disableVerticalSwipes === 'function') {
+            tg.disableVerticalSwipes();
+          }
+          if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+            const u = tg.initDataUnsafe.user;
+            tgUserName = u.first_name || u.username || '';
+          }
+        } catch (e) {}
+      }
+
+      const Haptics = {
+        tick() {
+          try { if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged(); } catch (e) {}
+        },
+        light() {
+          try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (e) {}
+        },
+        medium() {
+          try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium'); } catch (e) {}
+        },
+        success() {
+          try { if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+        },
+        error() {
+          try { if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred('error'); } catch (e) {}
+        }
+      };
+
+      /* =========================================================
+         2. HỆ THỐNG ÂM THANH TỰ TỔNG HỢP (WEB AUDIO API)
+         ========================================================= */
+      class RainAudio {
+        constructor() {
+          this.ctx = null;
+          this.muted = localStorage.getItem('rainstep_muted') === '1';
+          this.rainFilter = null;
+          this.rainGain = null;
+          this.rainStarted = false;
+          this.chargeOsc = null;
+          this.chargeGain = null;
+          this.pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+        }
+
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          if (this.ctx && !this.rainStarted) {
+            this.startRainAmbience();
+          }
+        }
+
+        startRainAmbience() {
+          if (!this.ctx || this.rainStarted) return;
+          this.rainStarted = true;
+          try {
+            const bufferSize = this.ctx.sampleRate * 2;
+            const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            let lastOut = 0;
+            for (let i = 0; i < bufferSize; i++) {
+              const white = Math.random() * 2 - 1;
+              data[i] = (lastOut + 0.03 * white) / 1.03;
+              lastOut = data[i];
+              data[i] *= 2.6;
+            }
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = buffer;
+            noise.loop = true;
+
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 1150;
+
+            const gain = this.ctx.createGain();
+            gain.gain.value = this.muted ? 0 : 0.05;
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.ctx.destination);
+            noise.start();
+
+            this.rainFilter = filter;
+            this.rainGain = gain;
+          } catch (e) {}
+        }
+
+        setMuted(m) {
+          this.muted = m;
+          localStorage.setItem('rainstep_muted', m ? '1' : '0');
+          if (m) this.stopCharge();
+          if (this.rainGain && this.ctx) {
+            this.rainGain.gain.setTargetAtTime(m ? 0 : 0.05, this.ctx.currentTime, 0.08);
+          }
+        }
+
+        setRainFrozen(frozen) {
+          if (!this.ctx || !this.rainFilter || !this.rainGain) return;
+          const now = this.ctx.currentTime;
+          this.rainFilter.frequency.setTargetAtTime(frozen ? 220 : 1150, now, 0.07);
+          if (!this.muted) {
+            this.rainGain.gain.setTargetAtTime(frozen ? 0.014 : 0.05, now, 0.07);
+          }
+        }
+
+        startCharge() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          this.stopCharge();
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(210, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.055, now + 0.08);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            this.chargeOsc = osc;
+            this.chargeGain = gain;
+          } catch (e) {}
+        }
+
+        updateCharge(power) {
+          if (!this.chargeOsc || !this.ctx || this.muted) return;
+          const freq = 210 + power * 390;
+          this.chargeOsc.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.025);
+        }
+
+        stopCharge() {
+          if (this.chargeGain && this.ctx) {
+            const now = this.ctx.currentTime;
+            try {
+              this.chargeGain.gain.cancelScheduledValues(now);
+              this.chargeGain.gain.setTargetAtTime(0.0001, now, 0.025);
+              if (this.chargeOsc) this.chargeOsc.stop(now + 0.08);
+            } catch (e) {}
+          }
+          this.chargeOsc = null;
+          this.chargeGain = null;
+        }
+
+        playLaunchWhoosh(power) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(180 + power * 180, now);
+          osc.frequency.exponentialRampToValueAtTime(480 + power * 320, now + 0.14);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.05 + power * 0.05, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.18);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.2);
+        }
+
+        playUmbrellaPop() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(150, now);
+          osc.frequency.exponentialRampToValueAtTime(360, now + 0.08);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.085, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.12);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        }
+
+        playDropChime(combo, isGolden, isPerfect, isSkip) {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const idx = Math.min(Math.max(0, combo), this.pentatonic.length - 3);
+          const notes = [this.pentatonic[idx]];
+          if (isPerfect || isGolden || isSkip) {
+            notes.push(this.pentatonic[Math.min(idx + 2, this.pentatonic.length - 1)]);
+          }
+          if (isPerfect && isSkip) {
+            notes.push(this.pentatonic[this.pentatonic.length - 1]);
+          }
+
+          notes.forEach((freq, i) => {
+            const t = now + i * 0.055;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.001, t);
+            gain.gain.linearRampToValueAtTime(isPerfect ? 0.14 : 0.1, t + 0.014);
+            gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.52);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.56);
+          });
+        }
+
+        playWaterSplash() {
+          if (this.muted) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(300, now);
+          osc.frequency.exponentialRampToValueAtTime(80, now + 0.36);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.4);
+        }
+      }
+
+      const audio = new RainAudio();
+
+      /* =========================================================
+         3. 4 SẮC TRỜI CHUYỂN MƯỢT THEO ĐIỂM SỐ
+         ========================================================= */
+      const THEMES = [
+        // 0: Chiều Mưa Lam
+        {
+          top: [20, 34, 66],
+          mid: [42, 68, 112],
+          bot: [96, 126, 168],
+          mFar: 'rgba(26, 44, 78, 0.55)',
+          mNear: 'rgba(16, 28, 54, 0.78)',
+          waterTop: 'rgba(20, 36, 68, 0.88)',
+          waterBot: 'rgba(10, 18, 38, 0.98)',
+          moon: 'rgba(248, 250, 252, 0.92)'
+        },
+        // 1: Hoàng Hôn Phấn
+        {
+          top: [74, 48, 92],
+          mid: [158, 92, 122],
+          bot: [238, 168, 158],
+          mFar: 'rgba(72, 46, 84, 0.48)',
+          mNear: 'rgba(46, 30, 62, 0.72)',
+          waterTop: 'rgba(58, 36, 72, 0.88)',
+          waterBot: 'rgba(28, 16, 42, 0.98)',
+          moon: 'rgba(255, 244, 224, 0.92)'
+        },
+        // 2: Đêm Trăng Tím
+        {
+          top: [18, 14, 44],
+          mid: [44, 30, 84],
+          bot: [88, 62, 128],
+          mFar: 'rgba(26, 18, 58, 0.6)',
+          mNear: 'rgba(15, 11, 38, 0.84)',
+          waterTop: 'rgba(20, 14, 48, 0.9)',
+          waterBot: 'rgba(9, 6, 26, 0.99)',
+          moon: 'rgba(254, 249, 195, 0.95)'
+        },
+        // 3: Bình Minh Vàng
+        {
+          top: [62, 108, 146],
+          mid: [148, 178, 188],
+          bot: [248, 214, 162],
+          mFar: 'rgba(64, 96, 118, 0.42)',
+          mNear: 'rgba(42, 66, 86, 0.65)',
+          waterTop: 'rgba(48, 76, 98, 0.88)',
+          waterBot: 'rgba(22, 38, 54, 0.98)',
+          moon: 'rgba(255, 250, 220, 0.95)'
+        }
+      ];
+
+      function lerp(a, b, t) { return a + (b - a) * t; }
+      function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+      function lerpRgb(c1, c2, t) {
+        return `rgb(${Math.round(lerp(c1[0], c2[0], t))}, ${Math.round(lerp(c1[1], c2[1], t))}, ${Math.round(lerp(c1[2], c2[2], t))})`;
+      }
+
+      /* =========================================================
+         4. DOM & TRẠNG THÁI GAME
+         ========================================================= */
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+
+      const scoreEl = document.getElementById('score-display');
+      const bestHudEl = document.getElementById('best-hud');
+      const comboPillEl = document.getElementById('combo-pill');
+      const startScreenEl = document.getElementById('start-screen');
+      const startBtnEl = document.getElementById('start-btn');
+      const tgGreetingEl = document.getElementById('tg-greeting');
+      const gameoverScreenEl = document.getElementById('gameover-screen');
+      const rankBadgeEl = document.getElementById('rank-badge');
+      const finalScoreEl = document.getElementById('final-score');
+      const finalBestEl = document.getElementById('final-best');
+      const finalPerfectsEl = document.getElementById('final-perfects');
+      const finalSkipsEl = document.getElementById('final-skips');
+      const finalComboEl = document.getElementById('final-combo');
+      const newRecordTagEl = document.getElementById('new-record-tag');
+      const goCaptionEl = document.getElementById('go-caption');
+      const restartBtnEl = document.getElementById('restart-btn');
+      const shareBtnEl = document.getElementById('share-btn');
+      const controlsBottomEl = document.getElementById('controls-bottom');
+      const holdBtnEl = document.getElementById('hold-btn');
+      const holdBtnFillEl = document.getElementById('hold-btn-fill');
+      const holdBtnTextEl = document.getElementById('hold-btn-text');
+      const holdHintEl = document.getElementById('hold-hint');
+      const soundToggleEl = document.getElementById('sound-toggle');
+      const iconSoundOn = document.getElementById('icon-sound-on');
+      const iconSoundOff = document.getElementById('icon-sound-off');
+      const toastEl = document.getElementById('toast');
+
+      if (tgUserName) {
+        tgGreetingEl.textContent = `Xin chào, ${tgUserName} 🌧️`;
+        tgGreetingEl.style.display = 'inline-block';
+      }
+
+      function updateSoundIcon() {
+        iconSoundOn.style.display = audio.muted ? 'none' : 'block';
+        iconSoundOff.style.display = audio.muted ? 'block' : 'none';
+      }
+      updateSoundIcon();
+
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let waterY = H * 0.82;
+      let pierY = H * 0.62;
+
+      const GRAVITY = 820;
+      const PIER_END_X = 128;
+      const MAX_GLIDE_TIME = 1.1;
+
+      let state = 'MENU'; // 'MENU' | 'PLAYING' | 'GAMEOVER'
+      let isHolding = false;
+      let rainTimeScale = 1;
+      let score = 0;
+      let bestScore = parseInt(localStorage.getItem('rainstep_best') || '0', 10);
+      let combo = 0;
+      let maxCombo = 0;
+      let perfectCount = 0;
+      let skipCount = 0;
+      let jumpsCompleted = 0;
+      let isNewRecord = false;
+      bestHudEl.textContent = bestScore;
+
+      let cameraX = 0;
+      let globalTime = 0;
+      let themeProgress = 0;
+      let targetThemeProgress = 0;
+      let nextDropId = 1;
+
+      function createDefaultPose() {
+        return {
+          hipX: 0, hipY: -13.5,
+          torsoLean: 0.04, headTilt: -0.16,
+          lKneeX: -4.5, lKneeY: -6.8, lFootX: -5, lFootY: 0,
+          rKneeX: 4.5, rKneeY: -6.8, rFootX: 4.5, rFootY: 0,
+          lElbowX: -6, lElbowY: -19, lHandX: -8.5, lHandY: -13.5,
+          rElbowX: 6.5, rElbowY: -21.5, rHandX: 8.5, rHandY: -27.5
+        };
+      }
+
+      const hero = {
+        x: 84,
+        y: 0,
+        prevX: 84,
+        prevY: 0,
+        vx: 0,
+        vy: 0,
+        animState: 'IDLE', // 'IDLE' | 'PERCHED' | 'CHARGE' | 'LEAP' | 'GLIDE' | 'FALL'
+        perchedDrop: null,
+        lastDropId: -1,
+        launchX: 84,
+        chargePhase: 0, // 0..2 ping-pong
+        chargePower: 0, // 0..1
+        lastTickMark: 0,
+        glideTimeLeft: MAX_GLIDE_TIME,
+        usedGlideThisJump: false,
+        squashTimer: 0,
+        flipAngle: 0,
+        flipVel: 0,
+        umbrellaOpen: 1,
+        umbrellaVel: 0,
+        stepSide: 1,
+        swayPhase: 0,
+        pose: createDefaultPose(),
+        afterimages: [],
+        afterimageTimer: 0,
+        lostUmbrella: null,
+        scarf: []
+      };
+
+      let drops = [];
+      let nextLaneX = 188;
+      let bgRain = [];
+      let fireflies = [];
+      let particles = [];
+      let ripples = [];
+      let floatingTexts = [];
+      let waterRipples = [];
+
+      const CAPTIONS = [
+        'Cơn mưa vẫn đang chờ bước chân bạn',
+        'Thử phanh ô giữa không trung để đáp chuẩn hơn!',
+        'Tụ lực vừa tầm để nhảy vượt ăn điểm lớn',
+        'Một phút thư giãn giữa hồ sương'
+      ];
+
+      function getSkillRank(sc) {
+        if (sc >= 60) return 'Tông Sư';
+        if (sc >= 35) return 'Đạp Vũ';
+        if (sc >= 15) return 'Lãng Khách';
+        return 'Tập Sự';
+      }
+
+      /* =========================================================
+         5. MÔI TRƯỜNG & THUẬT TOÁN SINH MƯA THÔNG MINH
+         ========================================================= */
+      function initScenery() {
+        bgRain = [];
+        for (let i = 0; i < 65; i++) {
+          bgRain.push({
+            x: Math.random() * (W + 120),
+            y: Math.random() * waterY,
+            len: 12 + Math.random() * 18,
+            speed: 300 + Math.random() * 220,
+            alpha: 0.1 + Math.random() * 0.18
+          });
+        }
+
+        fireflies = [];
+        for (let i = 0; i < 15; i++) {
+          fireflies.push({
+            x: Math.random() * W,
+            y: H * (0.16 + Math.random() * 0.56),
+            vx: (Math.random() - 0.5) * 16,
+            vy: (Math.random() - 0.5) * 10,
+            r: 1.4 + Math.random() * 1.8,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      function resizeCanvas() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        waterY = Math.round(H * 0.82);
+        pierY = Math.round(H * 0.62);
+        if (hero.animState === 'IDLE' || (hero.animState === 'CHARGE' && !hero.perchedDrop)) {
+          hero.y = pierY;
+        }
+      }
+
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+        initScenery();
+      });
+
+      function getBaseDurability() {
+        return Math.max(2.0, 3.2 - score * 0.02);
+      }
+
+      function spawnDropAtLane(laneX, yPos) {
+        const rand = Math.random();
+        const highScoreBias = Math.min(0.18, score * 0.004);
+        let type = 'dew';
+        let r = 17;
+        let pts = 1;
+        let speed = 78 + Math.random() * 26 + Math.min(42, score * 0.75);
+
+        if (rand > 0.85 - highScoreBias * 0.5) {
+          type = 'golden';
+          r = 14.5;
+          pts = 3;
+          speed += 12;
+        } else if (rand > 0.58 - highScoreBias * 0.5) {
+          type = 'lotus';
+          r = 16;
+          pts = 2;
+          speed += 6;
+        }
+
+        const dur = getBaseDurability();
+        return {
+          id: nextDropId++,
+          x: laneX + (Math.random() - 0.5) * 14,
+          y: yPos,
+          r,
+          type,
+          pts,
+          speed,
+          durability: dur,
+          maxDurability: dur,
+          isTargeted: false,
+          pulsePhase: Math.random() * Math.PI * 2
+        };
+      }
+
+      function ensureDropLanes() {
+        const horizon = cameraX + W + 320;
+        while (nextLaneX < horizon) {
+          // 2 giọt mỗi làn cách đều theo chiều dọc để luôn có mục tiêu đẹp
+          const y1 = H * 0.14 + Math.random() * (waterY - H * 0.34);
+          let y2 = y1 - (waterY * 0.46);
+          if (y2 < -30) y2 += waterY * 0.9;
+          drops.push(spawnDropAtLane(nextLaneX, y1));
+          drops.push(spawnDropAtLane(nextLaneX, y2));
+
+          const spacing = 88 + Math.random() * 34;
+          nextLaneX += spacing;
+        }
+      }
+
+      /* =========================================================
+         6. RESET & BẮT ĐẦU VÁN MỚI
+         ========================================================= */
+      function initScarf() {
+        hero.scarf = [];
+        for (let i = 0; i < 8; i++) {
+          hero.scarf.push({ x: hero.x - i * 4.2, y: hero.y - 26 });
+        }
+      }
+
+      function resetGame(startNow = true) {
+        score = 0;
+        combo = 0;
+        maxCombo = 0;
+        perfectCount = 0;
+        skipCount = 0;
+        jumpsCompleted = 0;
+        isNewRecord = false;
+        isHolding = false;
+        rainTimeScale = 1;
+        cameraX = 0;
+        targetThemeProgress = 0;
+
+        scoreEl.textContent = '0';
+        comboPillEl.classList.remove('visible');
+        holdBtnEl.classList.remove('charging', 'gliding');
+        holdBtnFillEl.style.width = '0%';
+        holdBtnTextEl.textContent = 'GIỮ ĐỂ TỤ LỰC NHẢY';
+        holdHintEl.classList.remove('faded');
+        audio.stopCharge();
+        audio.setRainFrozen(false);
+
+        hero.x = 84;
+        hero.y = pierY;
+        hero.prevX = 84;
+        hero.prevY = pierY;
+        hero.vx = 0;
+        hero.vy = 0;
+        hero.animState = 'IDLE';
+        hero.perchedDrop = null;
+        hero.lastDropId = -1;
+        hero.launchX = 84;
+        hero.chargePhase = 0;
+        hero.chargePower = 0;
+        hero.lastTickMark = 0;
+        hero.glideTimeLeft = MAX_GLIDE_TIME;
+        hero.usedGlideThisJump = false;
+        hero.squashTimer = 0;
+        hero.flipAngle = 0;
+        hero.flipVel = 0;
+        hero.umbrellaOpen = 1;
+        hero.umbrellaVel = 0;
+        hero.stepSide = 1;
+        hero.swayPhase = 0;
+        hero.pose = createDefaultPose();
+        hero.afterimages = [];
+        hero.afterimageTimer = 0;
+        hero.lostUmbrella = null;
+        initScarf();
+
+        drops = [];
+        particles = [];
+        ripples = [];
+        floatingTexts = [];
+        waterRipples = [];
+        nextLaneX = 188;
+        ensureDropLanes();
+
+        gameoverScreenEl.classList.add('hidden');
+        if (startNow) {
+          startScreenEl.classList.add('hidden');
+          controlsBottomEl.classList.remove('hidden');
+          state = 'PLAYING';
+        } else {
+          startScreenEl.classList.remove('hidden');
+          controlsBottomEl.classList.add('hidden');
+          state = 'MENU';
+        }
+      }
+
+      /* =========================================================
+         7. VẬT LÝ LỰC NHẢY & QUỸ ĐẠO PARABOL
+         ========================================================= */
+      function getLaunchVelocity(power) {
+        // Từ cú nhảy ngắn sát bên đến cú phi thân dài vượt 2-3 giọt
+        const vx = lerp(115, 365, power);
+        const vy = -lerp(245, 515, power);
+        return { vx, vy };
+      }
+
+      function computeTrajectoryPoints(power) {
+        const pts = [];
+        const { vx, vy } = getLaunchVelocity(power);
+        let px = hero.x;
+        let py = hero.y;
+        let pvy = vy;
+        const step = 0.04;
+        for (let i = 0; i < 24; i++) {
+          pvy += GRAVITY * step;
+          px += vx * step;
+          py += pvy * step;
+          if (py >= waterY) break;
+          pts.push({ x: px, y: py });
+        }
+        return pts;
+      }
+
+      /* =========================================================
+         8. ĐIỀU KHIỂN 1 NÚT BẤM (TỤ LỰC / PHÓNG / PHANH Ô)
+         ========================================================= */
+      function beginHold() {
+        if (state === 'MENU') {
+          audio.init();
+          resetGame(true);
+          return;
+        }
+        if (state !== 'PLAYING' || isHolding) return;
+
+        audio.init();
+        isHolding = true;
+
+        if (hero.animState === 'IDLE' || hero.animState === 'PERCHED') {
+          hero.animState = 'CHARGE';
+          hero.chargePhase = 0;
+          hero.chargePower = 0.05;
+          hero.lastTickMark = 0;
+          holdBtnEl.classList.add('charging');
+          holdBtnEl.classList.remove('gliding');
+          holdBtnTextEl.textContent = 'ĐANG TỤ LỰC...';
+          Haptics.light();
+          audio.setRainFrozen(true);
+          audio.startCharge();
+        } else if (hero.animState === 'LEAP' && hero.glideTimeLeft > 0.04) {
+          // Phanh ô giữa không trung!
+          hero.animState = 'GLIDE';
+          hero.usedGlideThisJump = true;
+          hero.umbrellaVel = 10;
+          holdBtnEl.classList.add('gliding');
+          holdBtnEl.classList.remove('charging');
+          holdBtnTextEl.textContent = 'PHANH Ô HẠ CÁNH';
+          Haptics.light();
+          audio.playUmbrellaPop();
+        }
+      }
+
+      function releaseHold() {
+        if (!isHolding) return;
+        isHolding = false;
+        holdBtnEl.classList.remove('charging', 'gliding');
+        holdBtnFillEl.style.width = '0%';
+        audio.stopCharge();
+
+        if (state !== 'PLAYING') return;
+
+        if (hero.animState === 'CHARGE') {
+          const power = hero.chargePower;
+          const { vx, vy } = getLaunchVelocity(power);
+          hero.vx = vx;
+          hero.vy = vy;
+          hero.launchX = hero.x;
+          hero.lastDropId = hero.perchedDrop ? hero.perchedDrop.id : -1;
+          hero.perchedDrop = null;
+          hero.animState = 'LEAP';
+          hero.glideTimeLeft = MAX_GLIDE_TIME;
+          hero.usedGlideThisJump = false;
+          hero.squashTimer = 0.12;
+          hero.stepSide *= -1;
+          jumpsCompleted += 1;
+
+          if (jumpsCompleted >= 2) {
+            holdHintEl.classList.add('faded');
+          }
+
+          holdBtnTextEl.textContent = 'GIỮ ĐỂ PHANH Ô';
+          Haptics.medium();
+          audio.playLaunchWhoosh(power);
+          spawnBurst(hero.x, hero.y, '#e2e8f0', 8 + Math.round(power * 8));
+        } else if (hero.animState === 'GLIDE') {
+          hero.animState = 'LEAP';
+          holdBtnTextEl.textContent = 'GIỮ ĐỂ PHANH Ô';
+        }
+      }
+
+      const gameContainer = document.getElementById('game-container');
+      gameContainer.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('#sound-toggle') || e.target.closest('#gameover-screen') || e.target.closest('#start-btn')) {
+          return;
+        }
+        e.preventDefault();
+        beginHold();
+      });
+
+      window.addEventListener('pointerup', releaseHold);
+      window.addEventListener('pointercancel', releaseHold);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp') {
+          e.preventDefault();
+          if (e.repeat) return;
+          if (state === 'GAMEOVER') {
+            audio.init();
+            resetGame(true);
+          } else {
+            beginHold();
+          }
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space' || e.code === 'ArrowUp') {
+          e.preventDefault();
+          releaseHold();
+        }
+      });
+
+      startBtnEl.addEventListener('click', () => {
+        audio.init();
+        resetGame(true);
+      });
+
+      restartBtnEl.addEventListener('click', () => {
+        audio.init();
+        resetGame(true);
+      });
+
+      soundToggleEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        audio.init();
+        audio.setMuted(!audio.muted);
+        updateSoundIcon();
+      });
+
+      // Chia sẻ / Sao chép thành tích
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      }
+
+      function copyFallback(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Đã sao chép thành tích để dán vào Telegram!');
+        } catch (err) {
+          showToast('Không thể sao chép tự động.');
+        }
+        document.body.removeChild(ta);
+      }
+
+      shareBtnEl.addEventListener('click', async () => {
+        const rank = getSkillRank(score);
+        const shareText = `🌧️ [${rank}] Mình vừa ghi ${score} điểm (Kỷ lục: ${bestScore} | Tĩnh Tâm: ${perfectCount} | Nhảy Vượt: ${skipCount}) trong Bước Trên Mưa! Bạn vượt qua được không?`;
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: 'Bước Trên Mưa', text: shareText });
+            return;
+          } catch (e) {}
+        }
+        copyFallback(shareText);
+      });
+
+      /* =========================================================
+         9. HIỆU ỨNG HẠT, SÓNG & VA CHẠM QUÉT ĐOẠN (SWEPT)
+         ========================================================= */
+      function spawnBurst(x, y, color, count = 16) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 45 + Math.random() * 145;
+          particles.push({
+            x, y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp - 35,
+            r: 1.8 + Math.random() * 2.8,
+            life: 1,
+            decay: 1.2 + Math.random() * 0.9,
+            color
+          });
+        }
+      }
+
+      function spawnRipple(x, y, color, maxR = 48) {
+        ripples.push({ x, y, r: 8, maxR, life: 1, color });
+      }
+
+      function spawnFloatText(text, x, y, color) {
+        floatingTexts.push({ text, x, y, vy: -48, life: 1, color });
+      }
+
+      function triggerScorePop() {
+        scoreEl.classList.remove('pop');
+        void scoreEl.offsetWidth;
+        scoreEl.classList.add('pop');
+      }
+
+      // Khoảng cách từ điểm (cx, cy) đến đoạn thẳng (x1, y1)-(x2, y2)
+      function distToSegment(cx, cy, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return Math.hypot(cx - x1, cy - y1);
+        const t = clamp(((cx - x1) * dx + (cy - y1) * dy) / lenSq, 0, 1);
+        const projX = x1 + t * dx;
+        const projY = y1 + t * dy;
+        return Math.hypot(cx - projX, cy - projY);
+      }
+
+      function landOnDrop(drop) {
+        const distFromCenter = Math.abs(hero.x - drop.x);
+        const isPerfect = distFromCenter <= drop.r * 0.38 + 3;
+        const isGolden = drop.type === 'golden';
+        const isLotus = drop.type === 'lotus';
+
+        // Đếm số giọt mưa gần hơn đã nhảy vượt qua (Long Skip)
+        let skipped = 0;
+        const seenLanes = new Set();
+        for (const other of drops) {
+          if (other.id !== drop.id && other.id !== hero.lastDropId) {
+            if (other.x > hero.launchX + 35 && other.x < drop.x - 35) {
+              const laneBucket = Math.round(other.x / 65);
+              if (!seenLanes.has(laneBucket)) {
+                seenLanes.add(laneBucket);
+                skipped += 1;
+              }
+            }
+          }
+        }
+
+        if (isPerfect) {
+          combo += 1;
+          perfectCount += 1;
+          if (combo > maxCombo) maxCombo = combo;
+        } else {
+          combo = 0;
+        }
+
+        let gained = drop.pts;
+        if (isPerfect) gained += Math.min(3, 1 + Math.floor(combo / 2));
+        if (skipped > 0) {
+          skipCount += 1;
+          gained += skipped;
+        }
+        const airBrakeBonus = hero.usedGlideThisJump ? 1 : 0;
+        gained += airBrakeBonus;
+
+        score += gained;
+        scoreEl.textContent = score;
+        triggerScorePop();
+        targetThemeProgress = score / 12;
+
+        if (score > bestScore) {
+          bestScore = score;
+          isNewRecord = true;
+          localStorage.setItem('rainstep_best', String(bestScore));
+          bestHudEl.textContent = bestScore;
+        }
+
+        if (combo >= 2) {
+          comboPillEl.textContent = `Tĩnh tâm x${combo}`;
+          comboPillEl.classList.add('visible');
+        } else {
+          comboPillEl.classList.remove('visible');
+        }
+
+        // Đặt người que đậu thăng bằng trên giọt mưa
+        hero.x = clamp(hero.x, drop.x - drop.r * 0.75, drop.x + drop.r * 0.75);
+        hero.y = drop.y - drop.r * 0.45;
+        hero.vx = 0;
+        hero.vy = 0;
+        hero.perchedDrop = drop;
+        hero.animState = 'PERCHED';
+        hero.squashTimer = 0.14;
+        isHolding = false;
+        holdBtnEl.classList.remove('charging', 'gliding');
+        holdBtnFillEl.style.width = '0%';
+        holdBtnTextEl.textContent = 'GIỮ ĐỂ TỤ LỰC NHẢY';
+        audio.setRainFrozen(false);
+
+        if (isPerfect || skipped > 0) {
+          hero.flipAngle = 0.01;
+          hero.flipVel = Math.PI * 4.5;
+          Haptics.success();
+        } else {
+          Haptics.medium();
+        }
+
+        audio.playDropChime(combo, isGolden, isPerfect, skipped > 0);
+
+        const burstColor = isGolden ? '#fde047' : (isLotus ? '#f9a8d4' : '#bae6fd');
+        spawnBurst(drop.x, drop.y, burstColor, isPerfect ? 22 : 14);
+        spawnRipple(drop.x, drop.y, burstColor, isPerfect ? 64 : 44);
+
+        let yOffset = -26;
+        if (isPerfect) {
+          spawnFloatText(`TĨNH TÂM! +${gained}`, drop.x, drop.y + yOffset, '#fde047');
+          yOffset -= 22;
+        } else {
+          spawnFloatText(`+${gained}`, drop.x, drop.y + yOffset, burstColor);
+          yOffset -= 20;
+        }
+        if (skipped > 0) {
+          spawnFloatText(`VƯỢT x${skipped + 1}`, drop.x, drop.y + yOffset, '#7dd3fc');
+          yOffset -= 20;
+        }
+        if (airBrakeBonus > 0) {
+          spawnFloatText('LƯỚT Ô +1', drop.x, drop.y + yOffset, '#fda4af');
+        }
+      }
+
+      function triggerGameOver() {
+        state = 'GAMEOVER';
+        hero.animState = 'FALL';
+        hero.perchedDrop = null;
+        isHolding = false;
+        holdBtnEl.classList.remove('charging', 'gliding');
+        holdBtnFillEl.style.width = '0%';
+        controlsBottomEl.classList.add('hidden');
+        audio.stopCharge();
+        audio.setRainFrozen(false);
+        audio.playWaterSplash();
+        Haptics.error();
+
+        hero.lostUmbrella = {
+          x: hero.x + 8,
+          y: hero.y - 34,
+          vx: 20,
+          vy: -46,
+          rot: 0.2,
+          vrot: 1.5,
+          life: 1
+        };
+
+        spawnBurst(hero.x, waterY, '#bae6fd', 24);
+        waterRipples.push({ x: hero.x, r: 8, maxR: 84, life: 1 });
+
+        rankBadgeEl.textContent = getSkillRank(score);
+        finalScoreEl.textContent = score;
+        finalBestEl.textContent = bestScore;
+        finalPerfectsEl.textContent = perfectCount;
+        finalSkipsEl.textContent = skipCount;
+        finalComboEl.textContent = maxCombo;
+        newRecordTagEl.classList.toggle('show', isNewRecord && score > 0);
+        goCaptionEl.textContent = CAPTIONS[Math.floor(Math.random() * CAPTIONS.length)];
+        gameoverScreenEl.classList.remove('hidden');
+      }
+
+      /* =========================================================
+         10. HOẠT ẢNH NGƯỜI QUE KHỚP XƯƠNG ĐA ĐOẠN
+         ========================================================= */
+      function getTargetPose() {
+        const p = createDefaultPose();
+        const st = hero.animState;
+
+        if (st === 'IDLE') {
+          const breath = Math.sin(globalTime * 3.2);
+          const windSway = Math.sin(globalTime * 2.1);
+          p.hipY = -13.5 + breath * 1.3;
+          p.torsoLean = 0.04 + windSway * 0.03;
+          p.headTilt = -0.18 + Math.sin(globalTime * 1.7) * 0.08;
+          p.lKneeX = -4.5; p.lKneeY = -6.8 + breath * 0.6;
+          p.lFootX = -5;   p.lFootY = 0;
+          p.rKneeX = 4.5;  p.rKneeY = -6.8 + breath * 0.6;
+          p.rFootX = 4.5;  p.rFootY = 0;
+          p.lElbowX = -6 + windSway * 1.5;   p.lElbowY = -19 + breath * 1.1;
+          p.lHandX = -8.5 + windSway * 2.6;  p.lHandY = -13.5 + breath * 1.1;
+          p.rElbowX = 6.5;                   p.rElbowY = -21.5 + breath * 1.2;
+          p.rHandX = 8.5 + windSway * 2.2;   p.rHandY = -27.5 + breath * 1.2;
+        } else if (st === 'PERCHED') {
+          const bal = Math.sin(globalTime * 4.2);
+          p.hipY = -12.5 + bal * 0.9;
+          p.torsoLean = 0.1 + bal * 0.04;
+          p.headTilt = -0.12;
+          p.lKneeX = -6; p.lKneeY = -6.5; p.lFootX = -4.5; p.lFootY = 0;
+          p.rKneeX = 6.5; p.rKneeY = -6; p.rFootX = 4.5; p.rFootY = 0;
+          p.lElbowX = -9; p.lElbowY = -19 + bal * 1.5; p.lHandX = -14; p.lHandY = -15 + bal * 2;
+          p.rElbowX = 6.5; p.rElbowY = -21; p.rHandX = 8.5; p.rHandY = -27;
+        } else if (st === 'CHARGE') {
+          // Khuỵu gối sâu tỷ lệ thuận với lực tụ
+          const cp = hero.chargePower;
+          p.hipY = lerp(-12, -7.2, cp);
+          p.torsoLean = lerp(0.18, 0.56, cp);
+          p.headTilt = lerp(0.05, 0.18, cp);
+          p.lKneeX = lerp(-5.5, -8.5, cp); p.lKneeY = lerp(-6, -4.2, cp); p.lFootX = -6; p.lFootY = 0;
+          p.rKneeX = lerp(5.5, 9.2, cp);   p.rKneeY = lerp(-6, -4.2, cp); p.rFootX = 5;  p.rFootY = 0;
+          p.lElbowX = -9; p.lElbowY = p.hipY - 6; p.lHandX = -14 - cp * 3; p.lHandY = p.hipY - 2;
+          p.rElbowX = -4 - cp * 4; p.rElbowY = p.hipY - 5; p.rHandX = -10 - cp * 5; p.rHandY = p.hipY - 3;
+        } else if (st === 'LEAP') {
+          if (hero.flipAngle > 0.01) {
+            p.hipY = -15;
+            p.torsoLean = 0.44;
+            p.headTilt = 0.2;
+            p.lKneeX = 6; p.lKneeY = -12; p.lFootX = -2; p.lFootY = -8;
+            p.rKneeX = 8; p.rKneeY = -14; p.rFootX = 1;  p.rFootY = -9;
+            p.lElbowX = 5;  p.lElbowY = -19; p.lHandX = 8; p.lHandY = -14;
+            p.rElbowX = -4; p.rElbowY = -18; p.rHandX = 3; p.rHandY = -13;
+          } else if (hero.vy < 0) {
+            p.torsoLean = 0.3;
+            p.hipY = -14.5;
+            if (hero.stepSide > 0) {
+              p.rKneeX = 8.5; p.rKneeY = -11; p.rFootX = 4;   p.rFootY = -4;
+              p.lKneeX = -7;  p.lKneeY = -8;  p.lFootX = -14; p.lFootY = -2;
+            } else {
+              p.lKneeX = 8.5; p.lKneeY = -11; p.lFootX = 4;   p.lFootY = -4;
+              p.rKneeX = -7;  p.rKneeY = -8;  p.rFootX = -14; p.rFootY = -2;
+            }
+            p.lElbowX = -9; p.lElbowY = -21; p.lHandX = -15; p.lHandY = -16;
+            p.rElbowX = 7;  p.rElbowY = -20; p.rHandX = 12;  p.rHandY = -17;
+          } else {
+            p.torsoLean = 0.1;
+            p.hipY = -15;
+            p.lKneeX = -4; p.lKneeY = -7; p.lFootX = -6; p.lFootY = 1;
+            p.rKneeX = 5;  p.rKneeY = -7; p.rFootX = 6;  p.rFootY = 1;
+            p.lElbowX = -9; p.lElbowY = -24; p.lHandX = -15; p.lHandY = -21;
+            p.rElbowX = 9;  p.rElbowY = -24; p.rHandX = 14;  p.rHandY = -20;
+          }
+        } else if (st === 'GLIDE') {
+          const kick = Math.sin(hero.swayPhase * 1.6) * 4.5;
+          p.hipY = -14;
+          p.torsoLean = -0.05;
+          p.headTilt = 0.06;
+          p.lKneeX = -3 + kick * 0.5;   p.lKneeY = -6.5; p.lFootX = -4 + kick;  p.lFootY = 1;
+          p.rKneeX = 3.5 - kick * 0.5;  p.rKneeY = -6.5; p.rFootX = 4.5 - kick; p.rFootY = 1;
+          p.lElbowX = -8; p.lElbowY = -22; p.lHandX = -14; p.lHandY = -18 + Math.cos(hero.swayPhase) * 2;
+          p.rElbowX = 5;  p.rElbowY = -27; p.rHandX = 7;   p.rHandY = -33;
+        } else if (st === 'FALL') {
+          const flail = Math.sin(globalTime * 22);
+          p.hipY = -14;
+          p.torsoLean = -0.15 + flail * 0.1;
+          p.lKneeX = -5 + flail * 4; p.lKneeY = -7; p.lFootX = -8 + flail * 6; p.lFootY = -1;
+          p.rKneeX = 5 - flail * 4;  p.rKneeY = -7; p.rFootX = 8 - flail * 6;  p.rFootY = -1;
+          p.lElbowX = -9; p.lElbowY = -25 + flail * 4; p.lHandX = -15; p.lHandY = -29 + flail * 6;
+          p.rElbowX = 9;  p.rElbowY = -25 - flail * 4; p.rHandX = 15;  p.rHandY = -29 - flail * 6;
+        }
+        return p;
+      }
+
+      /* =========================================================
+         11. CẬP NHẬT VẬT LÝ & LOGIC (UPDATE LOOP)
+         ========================================================= */
+      function isRainFrozen() {
+        return state === 'PLAYING' && (hero.animState === 'CHARGE' || hero.animState === 'LEAP' || hero.animState === 'GLIDE');
+      }
+
+      function update(dt) {
+        globalTime += dt;
+        themeProgress += (targetThemeProgress - themeProgress) * Math.min(1, dt * 1.4);
+
+        const frozen = isRainFrozen();
+        const targetTimeScale = frozen ? 0 : 1;
+        rainTimeScale += (targetTimeScale - rainTimeScale) * Math.min(1, dt * 20);
+
+        // Mưa nền
+        for (const r of bgRain) {
+          r.x -= r.speed * 0.16 * dt * rainTimeScale;
+          r.y += r.speed * dt * rainTimeScale;
+          if (r.y > waterY) {
+            r.y = -20;
+            r.x = Math.random() * (W + 120);
+          }
+        }
+
+        // Đom đóm
+        for (const f of fireflies) {
+          f.x += f.vx * dt;
+          f.y += (f.vy + Math.sin(globalTime * 2 + f.phase) * 7) * dt;
+          if (f.x < -16) f.x = W + 16;
+          if (f.x > W + 16) f.x = -16;
+          if (f.y < H * 0.14) f.y = H * 0.72;
+          if (f.y > H * 0.78) f.y = H * 0.18;
+        }
+
+        // Giọt mưa tương tác
+        ensureDropLanes();
+        for (let i = drops.length - 1; i >= 0; i--) {
+          const d = drops[i];
+          d.isTargeted = false;
+
+          if (hero.perchedDrop && d.id === hero.perchedDrop.id) {
+            // Giọt đang đậu: chìm nhẹ và đếm ngược độ bền (chậm 20% khi đang tụ lực)
+            const drainRate = hero.animState === 'CHARGE' ? 0.2 : 1.0;
+            d.durability -= dt * drainRate;
+            d.y += 12 * dt * drainRate;
+            hero.y = d.y - d.r * 0.45;
+            if (d.durability <= 0 || d.y >= waterY) {
+              // Giọt tan vỡ -> rơi xuống!
+              spawnBurst(d.x, d.y, '#bae6fd', 12);
+              hero.perchedDrop = null;
+              hero.animState = 'LEAP';
+              hero.vx = 0;
+              hero.vy = 20;
+              isHolding = false;
+              audio.stopCharge();
+              holdBtnEl.classList.remove('charging');
+              holdBtnFillEl.style.width = '0%';
+              drops.splice(i, 1);
+            }
+            continue;
+          }
+
+          d.y += d.speed * dt * rainTimeScale;
+          if (d.y >= waterY) {
+            if (d.x > cameraX - 30 && d.x < cameraX + W + 30) {
+              waterRipples.push({ x: d.x, r: 2, maxR: 26, life: 0.75 });
+            }
+            d.y = -20 - Math.random() * 60;
+          }
+          if (d.x < cameraX - 200) {
+            drops.splice(i, 1);
+          }
+        }
+
+        // Lò xo ô giấy dầu
+        const targetUmbrella = (hero.animState === 'IDLE' || hero.animState === 'PERCHED' || hero.animState === 'GLIDE') ? 1 : 0;
+        const accel = (targetUmbrella - hero.umbrellaOpen) * 190 - hero.umbrellaVel * 14;
+        hero.umbrellaVel += accel * dt;
+        hero.umbrellaOpen = clamp(hero.umbrellaOpen + hero.umbrellaVel * dt, 0, 1.24);
+
+        // Ô bay lên khi Game Over
+        if (hero.lostUmbrella) {
+          const u = hero.lostUmbrella;
+          u.x += u.vx * dt;
+          u.y += u.vy * dt;
+          u.vy *= Math.pow(0.96, dt * 60);
+          u.rot += u.vrot * dt;
+          u.life = Math.max(0, u.life - dt * 0.35);
+        }
+
+        // Bóng mờ chuyển động
+        for (let i = hero.afterimages.length - 1; i >= 0; i--) {
+          hero.afterimages[i].life -= dt * 4.2;
+          if (hero.afterimages[i].life <= 0) hero.afterimages.splice(i, 1);
+        }
+
+        // Logic nhân vật khi đang chơi
+        if (state === 'PLAYING') {
+          hero.squashTimer = Math.max(0, hero.squashTimer - dt);
+
+          if (hero.flipVel > 0) {
+            hero.flipAngle += hero.flipVel * dt;
+            if (hero.flipAngle >= Math.PI * 2) {
+              hero.flipAngle = 0;
+              hero.flipVel = 0;
+            }
+          }
+
+          if (hero.animState === 'CHARGE') {
+            // Ping-pong mượt từ 0 -> 1 -> 0
+            hero.chargePhase = (hero.chargePhase + dt * 1.15) % 2;
+            const raw = hero.chargePhase <= 1 ? hero.chargePhase : (2 - hero.chargePhase);
+            // Smoothstep nhẹ cho cảm giác tụ lực đàn hồi
+            hero.chargePower = clamp(0.05 + raw * 0.95, 0.05, 1);
+            holdBtnFillEl.style.width = `${Math.round(hero.chargePower * 100)}%`;
+            audio.updateCharge(hero.chargePower);
+
+            // Rung tick nhẹ tại mốc 50% và 100%
+            const mark = hero.chargePower >= 0.97 ? 2 : (hero.chargePower >= 0.5 ? 1 : 0);
+            if (mark !== hero.lastTickMark && mark > 0) {
+              Haptics.tick();
+            }
+            hero.lastTickMark = mark;
+
+            // Đánh dấu giọt mưa nằm trúng quỹ đạo ngắm
+            const traj = computeTrajectoryPoints(hero.chargePower);
+            for (const d of drops) {
+              if (hero.perchedDrop && d.id === hero.perchedDrop.id) continue;
+              if (d.x < hero.x - 10 || d.x > hero.x + W) continue;
+              for (const pt of traj) {
+                if (Math.hypot(d.x - pt.x, d.y - pt.y) <= d.r + 14) {
+                  d.isTargeted = true;
+                  break;
+                }
+              }
+            }
+          } else if (hero.animState === 'LEAP' || hero.animState === 'GLIDE') {
+            hero.prevX = hero.x;
+            hero.prevY = hero.y;
+
+            if (hero.animState === 'GLIDE') {
+              hero.swayPhase += dt * 3.8;
+              hero.glideTimeLeft -= dt;
+              holdBtnFillEl.style.width = `${Math.round(clamp(hero.glideTimeLeft / MAX_GLIDE_TIME, 0, 1) * 100)}%`;
+
+              // Phanh tốc độ ngang mạnh & hạ cánh chầm chậm
+              hero.vx *= Math.pow(0.08, dt);
+              // Gió nhẹ ở điểm cao
+              const windDrift = score >= 12 ? Math.sin(globalTime * 1.8) * Math.min(26, (score - 10) * 0.7) : 0;
+              hero.vy = lerp(hero.vy, 62, Math.min(1, dt * 10));
+              hero.x += (hero.vx + windDrift) * dt;
+              hero.y += hero.vy * dt;
+
+              if (hero.glideTimeLeft <= 0) {
+                hero.animState = 'LEAP';
+                holdBtnEl.classList.remove('gliding');
+                holdBtnFillEl.style.width = '0%';
+              }
+            } else {
+              hero.vy += GRAVITY * dt;
+              hero.x += hero.vx * dt;
+              hero.y += hero.vy * dt;
+
+              // Bóng mờ sáng hơn khi nhảy lực mạnh
+              hero.afterimageTimer -= dt;
+              if (hero.afterimageTimer <= 0) {
+                hero.afterimageTimer = 0.038;
+                hero.afterimages.push({
+                  x: hero.x,
+                  y: hero.y,
+                  pose: Object.assign({}, hero.pose),
+                  flipAngle: hero.flipAngle,
+                  life: 0.35 + hero.chargePower * 0.35
+                });
+              }
+            }
+
+            // Va chạm quét đoạn (Swept Collision) khi đang rơi xuống
+            if (hero.vy > -20) {
+              for (let i = 0; i < drops.length; i++) {
+                const d = drops[i];
+                if (d.id === hero.lastDropId) continue;
+                const hitDist = distToSegment(d.x, d.y, hero.prevX, hero.prevY, hero.x, hero.y);
+                if (hitDist <= d.r + 12) {
+                  landOnDrop(d);
+                  break;
+                }
+              }
+            }
+          }
+
+          // Camera bám theo mượt mà
+          const targetCam = Math.max(0, hero.x - Math.min(W * 0.25, 115));
+          cameraX += (targetCam - cameraX) * Math.min(1, dt * 6.5);
+
+          if (hero.y >= waterY) {
+            hero.y = waterY;
+            triggerGameOver();
+          }
+        }
+
+        // Làm mượt khớp xương
+        const targetPose = getTargetPose();
+        const blend = Math.min(1, dt * 18);
+        for (const k in targetPose) {
+          hero.pose[k] = lerp(hero.pose[k], targetPose[k], blend);
+        }
+
+        // Khăn choàng lụa đỏ 8 đốt
+        if (hero.scarf.length > 0) {
+          const neckY = hero.y + hero.pose.hipY - 12.5;
+          hero.scarf[0].x = hero.x - 1;
+          hero.scarf[0].y = neckY;
+          const isCharging = hero.animState === 'CHARGE';
+          const isGliding = hero.animState === 'GLIDE';
+          for (let i = 1; i < hero.scarf.length; i++) {
+            const prev = hero.scarf[i - 1];
+            const cur = hero.scarf[i];
+            const windX = isCharging ? (-4.5 - hero.chargePower * 2.5) : (hero.animState === 'LEAP' ? -6.2 : -3.8);
+            const updraftY = isGliding ? -2.2 : (isCharging ? -0.4 : 0.2);
+            const waveY = Math.sin(globalTime * (isCharging ? 14 : 6.5) - i * 0.65) * (1.1 + i * 0.16);
+            cur.x += (prev.x + windX - cur.x) * Math.min(1, dt * 19);
+            cur.y += (prev.y + updraftY + waveY - cur.y) * Math.min(1, dt * 19);
+          }
+        }
+
+        // Cập nhật hạt, sóng, chữ bay
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 240 * dt;
+          p.life -= p.decay * dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        for (let i = ripples.length - 1; i >= 0; i--) {
+          const rp = ripples[i];
+          rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 7);
+          rp.life -= dt * 1.7;
+          if (rp.life <= 0) ripples.splice(i, 1);
+        }
+
+        for (let i = waterRipples.length - 1; i >= 0; i--) {
+          const wr = waterRipples[i];
+          wr.r += (wr.maxR - wr.r) * Math.min(1, dt * 4.5);
+          wr.life -= dt * 0.9;
+          if (wr.life <= 0) waterRipples.splice(i, 1);
+        }
+
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y += ft.vy * dt;
+          ft.life -= dt * 1.05;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+      }
+
+      /* =========================================================
+         12. VẼ ĐỒ HỌA (RENDER LOOP)
+         ========================================================= */
+      function getThemeBlend() {
+        const idx = Math.floor(themeProgress) % THEMES.length;
+        const nextIdx = (idx + 1) % THEMES.length;
+        return { p1: THEMES[idx], p2: THEMES[nextIdx], t: themeProgress - Math.floor(themeProgress) };
+      }
+
+      function drawMountains(offset, baseY, amp, wavelength, color) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, waterY);
+        for (let x = 0; x <= W + 24; x += 24) {
+          const wx = x + offset;
+          const y = baseY - Math.sin(wx / wavelength) * amp - Math.cos(wx / (wavelength * 0.53)) * (amp * 0.42);
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(W, waterY);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawBackground() {
+        const { p1, p2, t } = getThemeBlend();
+
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, waterY);
+        skyGrad.addColorStop(0, lerpRgb(p1.top, p2.top, t));
+        skyGrad.addColorStop(0.55, lerpRgb(p1.mid, p2.mid, t));
+        skyGrad.addColorStop(1, lerpRgb(p1.bot, p2.bot, t));
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, W, waterY);
+
+        const moonX = W * 0.78;
+        const moonY = H * 0.2;
+        const moonR = Math.min(W, H) * 0.068;
+        const mGlow = ctx.createRadialGradient(moonX, moonY, moonR * 0.2, moonX, moonY, moonR * 2.5);
+        mGlow.addColorStop(0, p1.moon);
+        mGlow.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = mGlow;
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, moonR * 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = p1.moon;
+        ctx.beginPath();
+        ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
+        ctx.fill();
+
+        drawMountains(cameraX * 0.1, waterY - 46, 62, 240, p1.mFar);
+        drawMountains(cameraX * 0.22, waterY - 16, 42, 175, p1.mNear);
+
+        for (const f of fireflies) {
+          const glow = 0.3 + 0.7 * Math.abs(Math.sin(globalTime * 2 + f.phase));
+          ctx.fillStyle = `rgba(254, 249, 195, ${glow * 0.55})`;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const freezeMix = 1 - rainTimeScale;
+        ctx.lineCap = 'round';
+        for (const r of bgRain) {
+          ctx.strokeStyle = freezeMix > 0.5
+            ? `rgba(186, 230, 253, ${r.alpha * 1.45})`
+            : `rgba(226, 232, 240, ${r.alpha})`;
+          ctx.lineWidth = freezeMix > 0.5 ? 1.4 : 1;
+          ctx.beginPath();
+          ctx.moveTo(r.x, r.y);
+          ctx.lineTo(r.x - r.len * 0.16, r.y + r.len);
+          ctx.stroke();
+        }
+
+        const waterGrad = ctx.createLinearGradient(0, waterY, 0, H);
+        waterGrad.addColorStop(0, p1.waterTop);
+        waterGrad.addColorStop(1, p1.waterBot);
+        ctx.fillStyle = waterGrad;
+        ctx.fillRect(0, waterY, W, H - waterY);
+
+        for (let i = 0; i < 6; i++) {
+          const ry = waterY + 12 + i * 11;
+          const rw = (moonR * 1.4 - i * 4) + Math.sin(globalTime * 2.5 + i) * 6;
+          ctx.fillStyle = `rgba(248, 250, 252, ${0.14 - i * 0.018})`;
+          ctx.beginPath();
+          ctx.roundRect(moonX - rw / 2, ry, rw, 3, 2);
+          ctx.fill();
+        }
+
+        for (const wr of waterRipples) {
+          ctx.strokeStyle = `rgba(186, 230, 253, ${wr.life * 0.5})`;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(wr.x - cameraX, waterY + 3, wr.r, wr.r * 0.24, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        if (freezeMix > 0.08) {
+          const vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.72);
+          vig.addColorStop(0, 'rgba(125, 211, 252, 0)');
+          vig.addColorStop(1, `rgba(125, 211, 252, ${freezeMix * 0.18})`);
+          ctx.fillStyle = vig;
+          ctx.fillRect(0, 0, W, H);
+        }
+      }
+
+      function drawPier() {
+        const px = -cameraX;
+        if (px + PIER_END_X < -40) return;
+        ctx.fillStyle = '#1e1b24';
+        ctx.fillRect(px + 22, pierY + 4, 8, waterY - pierY + 10);
+        ctx.fillRect(px + PIER_END_X - 24, pierY + 4, 8, waterY - pierY + 10);
+
+        ctx.fillStyle = '#2d2636';
+        ctx.beginPath();
+        ctx.roundRect(px - 10, pierY, PIER_END_X + 10, 9, [0, 5, 5, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fillRect(px, pierY, PIER_END_X - 4, 2);
+      }
+
+      function drawTrajectoryAndGauge() {
+        if (state !== 'PLAYING') return;
+        const sx = hero.x - cameraX;
+        const sy = hero.y;
+
+        if (hero.animState === 'CHARGE') {
+          // Vòng cung tụ lực phát sáng quanh người que
+          const r = 34;
+          const startAng = Math.PI * 0.75;
+          const fullSweep = Math.PI * 1.5;
+          ctx.save();
+          ctx.lineWidth = 4;
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+          ctx.beginPath();
+          ctx.arc(sx, sy - 18, r, startAng, startAng + fullSweep);
+          ctx.stroke();
+
+          const gaugeCol = hero.chargePower > 0.82 ? '#fde047' : '#7dd3fc';
+          ctx.strokeStyle = gaugeCol;
+          ctx.shadowColor = gaugeCol;
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(sx, sy - 18, r, startAng, startAng + fullSweep * hero.chargePower);
+          ctx.stroke();
+          ctx.restore();
+
+          // Gợn sóng khí tụ quanh bàn chân
+          const qiR = 10 + ((globalTime * 36) % 24) * hero.chargePower;
+          ctx.strokeStyle = `rgba(186, 230, 253, ${0.45 * hero.chargePower})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.ellipse(sx, sy + 1, qiR, qiR * 0.3, 0, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Đường ngắm Parabol chấm bi co giãn theo lực tụ & mờ ngắn dần ở điểm cao
+          const pts = computeTrajectoryPoints(hero.chargePower);
+          const visibleRatio = score <= 5 ? 1.0 : Math.max(0.55, 1.0 - (score - 5) * 0.015);
+          const maxIdx = Math.max(4, Math.floor(pts.length * visibleRatio));
+          for (let i = 0; i < maxIdx; i++) {
+            const pt = pts[i];
+            const fade = 1 - i / maxIdx;
+            ctx.fillStyle = `rgba(224, 242, 254, ${fade * 0.78})`;
+            ctx.beginPath();
+            ctx.arc(pt.x - cameraX, pt.y, 2.8 - (i / maxIdx) * 1.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (hero.animState === 'GLIDE') {
+          // Thanh thể lực bung ô ngắn phía trên ô
+          const ratio = clamp(hero.glideTimeLeft / MAX_GLIDE_TIME, 0, 1);
+          const bw = 34;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.5)';
+          ctx.beginPath();
+          ctx.roundRect(sx - bw / 2, sy - 66, bw, 4, 2);
+          ctx.fill();
+          ctx.fillStyle = '#fda4af';
+          ctx.beginPath();
+          ctx.roundRect(sx - bw / 2, sy - 66, bw * ratio, 4, 2);
+          ctx.fill();
+        }
+      }
+
+      function drawDrops() {
+        const frozen = isRainFrozen();
+        for (const d of drops) {
+          const sx = d.x - cameraX;
+          if (sx < -44 || sx > W + 44) continue;
+
+          const isPerched = hero.perchedDrop && d.id === hero.perchedDrop.id;
+
+          if (d.isTargeted) {
+            const pulse = 1 + Math.sin(globalTime * 9 + d.pulsePhase) * 0.12;
+            ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.arc(sx, d.y, (d.r + 7) * pulse, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          let mainCol = '#bae6fd';
+          let coreCol = '#ffffff';
+          if (d.type === 'lotus') { mainCol = '#f9a8d4'; coreCol = '#fff1f2'; }
+          if (d.type === 'golden') { mainCol = '#fde047'; coreCol = '#fefce8'; }
+
+          ctx.save();
+          ctx.translate(sx, d.y);
+
+          if (frozen || isPerched) {
+            ctx.shadowColor = mainCol;
+            ctx.shadowBlur = 14;
+            ctx.fillStyle = mainCol;
+            ctx.beginPath();
+            for (let i = 0; i < 6; i++) {
+              const ang = (Math.PI / 3) * i - Math.PI / 6;
+              const rx = Math.cos(ang) * d.r;
+              const ry = Math.sin(ang) * (d.r * 0.72);
+              if (i === 0) ctx.moveTo(rx, ry);
+              else ctx.lineTo(rx, ry);
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+
+            ctx.fillStyle = coreCol;
+            ctx.beginPath();
+            ctx.arc(0, 0, 3.6, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Vòng đếm ngược độ bền khi đang đậu trên giọt mưa
+            if (isPerched) {
+              const ratio = clamp(d.durability / d.maxDurability, 0, 1);
+              ctx.strokeStyle = ratio < 0.3 ? '#fb7185' : '#fde047';
+              ctx.lineWidth = 2.6;
+              ctx.beginPath();
+              ctx.arc(0, 0, d.r + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
+              ctx.stroke();
+            }
+          } else {
+            ctx.fillStyle = mainCol;
+            ctx.globalAlpha = 0.78;
+            ctx.beginPath();
+            ctx.moveTo(0, -d.r * 1.25);
+            ctx.bezierCurveTo(d.r * 0.95, -d.r * 0.1, d.r * 0.95, d.r * 0.9, 0, d.r * 0.9);
+            ctx.bezierCurveTo(-d.r * 0.95, d.r * 0.9, -d.r * 0.95, -d.r * 0.1, 0, -d.r * 1.25);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = coreCol;
+            ctx.globalAlpha = 0.65;
+            ctx.beginPath();
+            ctx.arc(-d.r * 0.25, d.r * 0.12, d.r * 0.22, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawUmbrellaGraphic(x, y, openAmount, tiltAngle) {
+        if (openAmount <= 0.04) return;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(tiltAngle);
+
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, 3);
+        ctx.lineTo(0, -19 * Math.min(1, openAmount + 0.15));
+        ctx.stroke();
+
+        const canopyW = 21 * openAmount;
+        const canopyH = 9.5 * openAmount;
+        const topY = -17 * Math.min(1, openAmount + 0.12);
+
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.moveTo(-canopyW, topY);
+        ctx.quadraticCurveTo(0, topY - canopyH * 1.75, canopyW, topY);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.58)';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(0, topY - canopyH * 0.85);
+        ctx.lineTo(-canopyW * 0.52, topY);
+        ctx.moveTo(0, topY - canopyH * 0.85);
+        ctx.lineTo(canopyW * 0.52, topY);
+        ctx.moveTo(0, topY - canopyH * 0.85);
+        ctx.lineTo(0, topY);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.75)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(-canopyW, topY);
+        ctx.quadraticCurveTo(0, topY - canopyH * 1.75, canopyW, topY);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawArticulatedPose(posX, posY, pose, opts) {
+        const { alpha = 1, isGhost = false, flipAngle = 0, animState = hero.animState } = opts;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(posX, posY);
+
+        if (!isGhost && hero.squashTimer > 0) {
+          const p = hero.squashTimer / 0.14;
+          ctx.scale(1 + Math.sin(p * Math.PI) * 0.22, 1 - Math.sin(p * Math.PI) * 0.2);
+        }
+
+        if (animState === 'GLIDE' && !isGhost) {
+          const sway = Math.sin(hero.swayPhase) * 0.14;
+          ctx.translate(0, -34);
+          ctx.rotate(sway);
+          ctx.translate(0, 34);
+        }
+
+        if (flipAngle > 0.01) {
+          ctx.translate(0, -18);
+          ctx.rotate(flipAngle);
+          ctx.translate(0, 18);
+        }
+
+        const torsoLen = 13;
+        const shX = pose.hipX + Math.sin(pose.torsoLean) * torsoLen;
+        const shY = pose.hipY - Math.cos(pose.torsoLean) * torsoLen;
+        const headX = shX + Math.sin(pose.torsoLean + pose.headTilt) * 6.5;
+        const headY = shY - Math.cos(pose.torsoLean + pose.headTilt) * 6.5;
+
+        const strokeCol = isGhost ? 'rgba(186, 230, 253, 0.78)' : '#f8fafc';
+        ctx.strokeStyle = strokeCol;
+        ctx.fillStyle = strokeCol;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(pose.hipX, pose.hipY);
+        ctx.lineTo(pose.lKneeX, pose.lKneeY);
+        ctx.lineTo(pose.lFootX, pose.lFootY);
+        ctx.moveTo(pose.hipX, pose.hipY);
+        ctx.lineTo(pose.rKneeX, pose.rKneeY);
+        ctx.lineTo(pose.rFootX, pose.rFootY);
+        ctx.stroke();
+
+        ctx.lineWidth = 2.7;
+        ctx.beginPath();
+        ctx.moveTo(pose.hipX, pose.hipY);
+        ctx.lineTo(shX, shY);
+        ctx.stroke();
+
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.moveTo(shX, shY);
+        ctx.lineTo(pose.lElbowX, pose.lElbowY);
+        ctx.lineTo(pose.lHandX, pose.lHandY);
+        ctx.moveTo(shX, shY);
+        ctx.lineTo(pose.rElbowX, pose.rElbowY);
+        ctx.lineTo(pose.rHandX, pose.rHandY);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(headX, headY, 5.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (!isGhost) {
+          ctx.save();
+          ctx.translate(headX, headY);
+          ctx.rotate(pose.torsoLean + pose.headTilt);
+          ctx.fillStyle = '#f43f5e';
+          ctx.fillRect(-5.2, -2.2, 10.4, 2.2);
+          ctx.restore();
+
+          if (animState !== 'FALL') {
+            if (hero.umbrellaOpen > 0.12) {
+              const umbTilt = (animState === 'IDLE' || animState === 'PERCHED') ? Math.sin(globalTime * 2.1) * 0.08 : 0;
+              drawUmbrellaGraphic(pose.rHandX, pose.rHandY, hero.umbrellaOpen, umbTilt);
+            } else {
+              // Ô cụp gọn kéo sau lưng / bên hông như thanh kiếm
+              ctx.save();
+              ctx.translate(pose.rHandX, pose.rHandY);
+              ctx.rotate(animState === 'CHARGE' ? -0.35 : 0.45);
+              ctx.strokeStyle = '#f43f5e';
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.moveTo(-5, 0);
+              ctx.lineTo(15, 0);
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+        }
+
+        ctx.restore();
+      }
+
+      function drawStickman() {
+        for (const g of hero.afterimages) {
+          drawArticulatedPose(g.x - cameraX, g.y, g.pose, {
+            alpha: g.life * 0.48,
+            isGhost: true,
+            flipAngle: g.flipAngle,
+            animState: 'LEAP'
+          });
+        }
+
+        if (hero.scarf.length > 2) {
+          ctx.save();
+          ctx.strokeStyle = '#f43f5e';
+          ctx.lineWidth = 3.8;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(hero.scarf[0].x - cameraX, hero.scarf[0].y);
+          for (let i = 1; i < hero.scarf.length - 1; i++) {
+            const xc = (hero.scarf[i].x + hero.scarf[i + 1].x) * 0.5 - cameraX;
+            const yc = (hero.scarf[i].y + hero.scarf[i + 1].y) * 0.5;
+            ctx.quadraticCurveTo(hero.scarf[i].x - cameraX, hero.scarf[i].y, xc, yc);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        drawArticulatedPose(hero.x - cameraX, hero.y, hero.pose, {
+          alpha: 1,
+          isGhost: false,
+          flipAngle: hero.flipAngle,
+          animState: hero.animState
+        });
+
+        if (hero.lostUmbrella && hero.lostUmbrella.life > 0) {
+          const u = hero.lostUmbrella;
+          ctx.save();
+          ctx.globalAlpha = u.life;
+          drawUmbrellaGraphic(u.x - cameraX, u.y, 1, u.rot);
+          ctx.restore();
+        }
+      }
+
+      function drawEffects() {
+        for (const rp of ripples) {
+          ctx.strokeStyle = rp.color;
+          ctx.globalAlpha = Math.max(0, rp.life * 0.75);
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(rp.x - cameraX, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x - cameraX, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        for (const ft of floatingTexts) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, ft.life);
+          ctx.font = '800 15.5px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(0,0,0,0.34)';
+          ctx.fillText(ft.text, ft.x - cameraX, ft.y + 2);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x - cameraX, ft.y);
+          ctx.restore();
+        }
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, W, H);
+        drawBackground();
+        drawPier();
+        drawDrops();
+        drawTrajectoryAndGauge();
+        drawStickman();
+        drawEffects();
+      }
+
+      /* =========================================================
+         13. VÒNG LẶP CHÍNH
+         ========================================================= */
+      let lastTime = 0;
+      function loop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+        lastTime = timestamp;
+
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      window.onload = function () {
+        resizeCanvas();
+        initScenery();
+        resetGame(false);
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
